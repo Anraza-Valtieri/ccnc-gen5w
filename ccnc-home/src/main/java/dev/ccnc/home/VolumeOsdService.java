@@ -44,7 +44,7 @@ import java.lang.reflect.Proxy;
  */
 public final class VolumeOsdService extends Service {
     static final String TAG = "ccncVol";
-    static final int W = 910, H = 97, MAX = 45, STREAM = 14, POLL_MS = 80, CHECK_MS = 1000, AFTER_MS = 150, VOICE_WAIT_MS = 100, TIMEOUT_MS = 3000, VOL_TYPE = 2010;
+    static final int W = 910, H = 97, MAX = 45, STREAM = 14, POLL_MS = 80, CHECK_MS = 1000, AFTER_MS = 150, VOICE_WAIT_MS = 100, CARPLAY_PROMPT = 13, ANDROID_AUTO_PROMPT = 18, TIMEOUT_MS = 3000, VOL_TYPE = 2010;
     /** Side margin the bar keeps on a screen too narrow for its full 910 px. */
     static final int MIN_MARGIN = 20;
 
@@ -226,18 +226,27 @@ public final class VolumeOsdService extends Service {
         boolean switched = stream != lastStream;
         boolean changed = lastStream >= 0 && (switched ? stepType == stream : v != last || mute != lastMute);
         if (logged++ < 3 || changed) Log.i(TAG, "stream=" + stream + " vol=" + v + " mute=" + mute + " label=" + label(stream));
+        // A level set on a projection's prompt channel may be Voice starting during a prompt, not the knob.
+        boolean maybeVoice = switched || (v != last && (stream == CARPLAY_PROMPT || stream == ANDROID_AUTO_PROMPT) && !voiceOn(stream));
         last = v; lastMute = mute; lastStream = stream;
         if (changed && !barOff) {
-            final int fv = v; final boolean fm = mute; final String fl = label(stream);
-            final Runnable bar = new Runnable() { @Override public void run() { view.label = fl; view.muted = fm; show(fv); } };
-            if (!switched) { h.post(bar); return; }
+            if (!maybeVoice) { post(stream, v, mute, false); return; }
             // ccNC Voice sets its own level on a projection's prompt channel just before it takes that channel, which
-            // looks like a knob step right after a switch. Its CHANNEL broadcast says so: wait for that, then decide.
+            // looks like a knob step. Its CHANNEL broadcast says so: wait for that, then show the level as it is by then.
             final int fs = stream;
             pollH.postDelayed(new Runnable() { @Override public void run() {
-                if (stream == fs && last == fv && !voiceOn(fs)) h.post(bar);
+                if (stream == fs && !voiceOn(fs)) post(fs, last, lastMute, true);
             } }, VOICE_WAIT_MS);
         }
+    }
+
+    /** Poll thread: shows the bar. unlessVoice: not if Voice's broadcast was still waiting on the main thread. */
+    private void post(final int st, final int v, final boolean mute, final boolean unlessVoice) {
+        final String name = label(st);
+        h.post(new Runnable() { @Override public void run() {
+            if (unlessVoice && voiceOn(st)) return;
+            view.label = name; view.muted = mute; show(v);
+        } });
     }
 
     /** ccNC Voice's amplifier channel while it listens or speaks (-1: none); poll thread reads it. */
@@ -377,6 +386,9 @@ public final class VolumeOsdService extends Service {
             @Override public void onReceive(Context c, Intent i) {
                 voiceChannel = i.getIntExtra("channel", -1);
                 voiceUntil = android.os.SystemClock.uptimeMillis() + 120000;   // never stuck if Voice dies mid-turn
+                // Android Auto's prompt channel has no start callback: take it as the active stream now, so the first
+                // knob step on it isn't mistaken for Voice's own level. Voice takes the channel just after this.
+                if (pollH != null) pollH.postDelayed(new Check(-1), AFTER_MS);
             }
         }, new IntentFilter("dev.ccnc.voice.CHANNEL"), "dev.ccnc.permission.VOICE", null);
         IntentFilter f = new IntentFilter(Projection.ACTION_MODE_AVAILABLE);
