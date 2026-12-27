@@ -26,6 +26,9 @@ public final class Charge {
     /** The service sets the range to 0 at switch-off and takes no new one until IGN1 or IG3 is on. */
     public static int range(int electric, int total) { return electric > 0 && electric <= 1022 ? electric : total > 0 && total <= 1022 ? total : NONE; }
 
+    /** The car's own AC power (OBC_ACPWRDIS, 0.1 kW; 13 at a 1.3 kW socket, 2026-12-27), or 0. AC tops out near 22 kW; 255 and up = not reported. */
+    public static float acPower(int raw) { return raw > 0 && raw <= 250 ? raw / 10f : 0; }
+
     public static String time(int m, boolean ko) {
         int h = m / 60; m %= 60;
         String hs = h + (ko ? "시간" : "h"), ms = m + (ko ? "분" : h > 0 ? "m" : " min");
@@ -35,8 +38,8 @@ public final class Charge {
     public static String power(float kw) { return String.format(Locale.US, kw < 10 ? "%.1f kW" : "%.0f kW", kw); }
 
     /**
-     * Charging power from how fast the battery level climbs, as ccNC EV's Charging Now works it out: no power reading
-     * of the car's is known. Known after two whole half-percent steps over a minute or more; gone when the steps stop.
+     * Charging power from how fast the battery level climbs, as ccNC EV's Charging Now works it out: for DC, where no
+     * power reading of the car's is known, and AC without {@link #acPower}. Known after two whole half-percent steps over a minute or more; gone when the steps stop.
      */
     public static final class Power {
         private static final long WINDOW = 5 * 60000L, STALE = 3 * 60000L;

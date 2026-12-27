@@ -78,27 +78,36 @@ acok() {
     [ "$ACOK" = 1 ]
 }
 # The charge: CHG 1 = one to show, x = not known; AC=1 when it isn't DC. A household socket (120V) has a flag of its own.
+# On AC those flags only say plugged in, also while the car waits for off-peak hours or is done. ST says if it charges, as
+# the stock navigation reads it: VCMS_CHGALARM_STA 7, 8 or 10 on a car with a VCMS (E-GMP), where CHG_STS doesn't count;
+# else CHG_STS 1.
 # SOC in half percents, x while the car doesn't report it: the charging flag has no such sign and may be old.
 hev() {
-    FAST=x STD=x SOC=x REM=x RAW=
-    set -- $(dumpsys com.hkmc.micom.hev | grep -E "mChargeState:|mElectricDTE:|mChargingIntegratedRemTime:|mDisplaySoc:|mStdCha|mChgSts:|targetSoc_quick:|fastCharging:|OBC_ACPWRDIS:|VCRM_QCKCHRGPWR_CUSTOM:|VCMS_PWRDIS:")
+    FAST=x STD=x SOC=x REM=x RAW= ST=x VR=x VA=x CS=x
+    set -- $(dumpsys com.hkmc.micom.hev | grep -E "mChargeState:|mElectricDTE:|mChargingIntegratedRemTime:|mDisplaySoc:|mStdCha|mChgSts:|targetSoc_quick:|fastCharging:|OBC_ACPWRDIS:|VCMS_RDY:|VCMS_CHGALARM_STA:|VCRM_QCKCHRGPWR_CUSTOM:|VCMS_PWRDIS:")
     while [ $# -ge 2 ]; do
         case $1 in
             fastCharging:) FAST=$2 ;;
             mStdCha:) [ $STD = 1 ] || STD=$2 ;;
             mStdCha120V:) RAW="$RAW $1$2"; [ $2 = 1 ] && STD=1 ;;
+            VCMS_RDY:) VR=$2 ;;
+            VCMS_CHGALARM_STA:) VA=$2 ;;
+            mChgSts:) CS=$2 ;;
             mDisplaySoc:) case $2 in ''|*[!0-9]*) ;; *) [ $2 -le 200 ] && SOC=$2 ;; esac ;;
             mChargingIntegratedRemTime:) REM=$2 ;;
             *) RAW="$RAW $1$2" ;;
         esac
         shift 2
     done
+    if [ $VR = 1 ]; then case $VA in 7|8|10) ST=1 ;; x|255) ;; *) ST=0 ;; esac
+    else case $CS in x|255) ;; 1) ST=1 ;; *) ST=0 ;; esac; fi
+    RAW="$RAW VCMS_RDY:$VR VCMS_CHGALARM_STA:$VA mChgSts:$CS"
     CHG=$FAST AC=0
     [ $FAST = x ] && [ $STD != x ] && CHG=0
-    if [ $STD != 1 ]; then ACOK=; elif [ $FAST != 1 ] && acok; then CHG=1 AC=1; fi
+    if [ $STD != 1 ]; then ACOK=; elif [ $FAST != 1 ] && acok; then CHG=$ST AC=1; fi
 }
 note() { # to the log when something changed; $2 = with every value (for finding the car's power reading)
-    X="$1 fast=$FAST ac=$STD show=$CHG soc=$SOC left=$REM ign=$IGN1/$IGN2 acc=$ACC door=$DOOR ig3=$IG3"
+    X="$1 fast=$FAST ac=$STD charging=$ST show=$CHG soc=$SOC left=$REM ign=$IGN1/$IGN2 acc=$ACC door=$DOOR ig3=$IG3"
     [ -z "$2" ] && [ "$X" = "$LAST" ] && return
     LAST=$X; say "$X$RAW"
 }

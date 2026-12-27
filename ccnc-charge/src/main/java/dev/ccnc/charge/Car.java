@@ -16,7 +16,7 @@ final class Car {
     private final Charge.Power power = new Charge.Power();
     private Object hev;
     private Method get;
-    private int capacityWh;
+    private int capacityWh, acPower = Charge.NONE;
 
     Car(Context c) { app = c.getApplicationContext(); }
 
@@ -26,6 +26,8 @@ final class Car {
             if (get == null) {
                 Class<?> k = Class.forName("com.hkmc.hev.HEVManager");
                 hev = k.getConstructor(Context.class).newInstance(app);
+                try { acPower = Class.forName("com.hkmc.hev.HEVManager$HEVFlag").getField("OBC_ACPWRDIS").getInt(null); }
+                catch (Throwable t) { acPower = Charge.NONE; }   // not on this firmware
                 get = k.getMethod("getHEVStatus", int.class);
             }
             Charge c = new Charge();
@@ -38,6 +40,8 @@ final class Car {
             c.range = Charge.range(flag(ELECTRIC_DTE), flag(TOTAL_DTE));
             c.miles = flag(TRIP_UNIT) == 2;
             c.kw = power.add(SystemClock.elapsedRealtime(), raw, capacityWh);
+            float kw = ac && acPower >= 0 ? Charge.acPower(flag(acPower)) : 0;
+            if (kw > 0) c.kw = kw;
             return c;
         } catch (Throwable t) {
             get = null;
