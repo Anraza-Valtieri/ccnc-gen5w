@@ -44,7 +44,7 @@ import java.lang.reflect.Proxy;
  */
 public final class VolumeOsdService extends Service {
     static final String TAG = "ccncVol";
-    static final int W = 910, H = 97, MAX = 45, STREAM = 14, POLL_MS = 80, CHECK_MS = 1000, AFTER_MS = 150, TIMEOUT_MS = 3000, VOL_TYPE = 2010;
+    static final int W = 910, H = 97, MAX = 45, STREAM = 14, POLL_MS = 80, CHECK_MS = 1000, AFTER_MS = 150, VOICE_WAIT_MS = 100, TIMEOUT_MS = 3000, VOL_TYPE = 2010;
     /** Side margin the bar keeps on a screen too narrow for its full 910 px. */
     static final int MIN_MARGIN = 20;
 
@@ -143,7 +143,7 @@ public final class VolumeOsdService extends Service {
     /**
      * The factory audio service tells registered listeners of each volume step (onVolume, about 10 ms after the knob)
      * and of other audio events, so the bar needs no fast poll: each callback starts a check at once and one 150 ms
-     * later, and a check every second stays as a safety net (no car log has shown a mute callback yet). The method of
+     * later, and a check every second stays as a safety net (it can hold back a mute callback). The method of
      * EQ Engine's Loudness (github.com/alexkozler/Gen5W-EQ-Engine, VolumeWatch), in use on many cars. The callbacks'
      * numbers are read from the unit's own listener stub. Without the service or its listener: the 80 ms poll.
      */
@@ -223,12 +223,20 @@ public final class VolumeOsdService extends Service {
         if (mMute != null) try { mute = (Boolean) mMute.invoke(mgr); } catch (Throwable t) { }
         // Shown only when the same stream's level or mute changes; a switch of stream just takes its level quietly,
         // unless the service announced a step for it (a switch has no callback, so it can be newer than the last check).
-        boolean changed = lastStream >= 0 && (stream == lastStream ? v != last || mute != lastMute : stepType == stream);
+        boolean switched = stream != lastStream;
+        boolean changed = lastStream >= 0 && (switched ? stepType == stream : v != last || mute != lastMute);
         if (logged++ < 3 || changed) Log.i(TAG, "stream=" + stream + " vol=" + v + " mute=" + mute + " label=" + label(stream));
         last = v; lastMute = mute; lastStream = stream;
         if (changed && !barOff) {
             final int fv = v; final boolean fm = mute; final String fl = label(stream);
-            h.post(new Runnable() { @Override public void run() { view.label = fl; view.muted = fm; show(fv); } });
+            final Runnable bar = new Runnable() { @Override public void run() { view.label = fl; view.muted = fm; show(fv); } };
+            if (!switched) { h.post(bar); return; }
+            // ccNC Voice sets its own level on a projection's prompt channel just before it takes that channel, which
+            // looks like a knob step right after a switch. Its CHANNEL broadcast says so: wait for that, then decide.
+            final int fs = stream;
+            pollH.postDelayed(new Runnable() { @Override public void run() {
+                if (stream == fs && last == fv && !voiceOn(fs)) h.post(bar);
+            } }, VOICE_WAIT_MS);
         }
     }
 
@@ -236,9 +244,11 @@ public final class VolumeOsdService extends Service {
     private volatile int voiceChannel = -1;
     private volatile long voiceUntil;
 
+    private boolean voiceOn(int st) { return st == voiceChannel && SystemClock.uptimeMillis() < voiceUntil; }
+
     /** The system's own name for the stream's volume group (what the stock strip showed, e.g. "Media"). */
     private String label(int st) {
-        if (st == voiceChannel && android.os.SystemClock.uptimeMillis() < voiceUntil) return "Voice";
+        if (voiceOn(st)) return "Voice";
         String n = names.get(st);
         if (n != null) return n;
         int group = -1, type = -1, typeGroup = -1;
