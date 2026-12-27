@@ -2,9 +2,11 @@ package dev.ccnc.common;
 
 import java.util.Locale;
 
-/** One reading of a DC charge, and how {@link ChargePage} writes it. No Android here: ccnc-charge/test/ChargeTest.java runs it. */
+/** One reading of a charge, and how {@link ChargePage} writes it. No Android here: ccnc-charge/test/ChargeTest.java runs it. */
 public final class Charge {
     public static final int NONE = -1;
+    /** Settings.System: 1 = the car-off charging screen shows on AC too (bin/chargescreen.sh reads it); nothing = DC only. */
+    public static final String SCREEN_AC = "ccnc_charge_screen_ac";
 
     /** Percent, limit in percent, minutes left, range in the car's unit; NONE = not known, and then not shown. */
     public int soc = NONE, limit = NONE, minutes = NONE, range = NONE;

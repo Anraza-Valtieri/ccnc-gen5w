@@ -118,7 +118,9 @@ Charging and ECO Driving.
 
 **Charging screen** (EVs): while the car is off and DC fast charging, the screen shows the battery level, charge limit, time
 left, range and an estimate of the charging power, large enough to read from outside. It goes when the charge ends or you
-switch the car on, and a tap turns it off for that charge. Not for AC charging; while Dog Mode is on, its screen stays.
+switch the car on, and a tap turns it off for that charge. For AC charging
+(Level 1 and 2) turn it on in Settings > EV > Charging; it then stays on until the charge ends. While Dog Mode is on, its
+screen stays.
 
 ## System changes
 
