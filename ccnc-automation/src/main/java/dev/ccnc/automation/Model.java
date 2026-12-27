@@ -18,6 +18,7 @@ import java.util.Locale;
  *   carplay / aa / bt / call     a = 1 connected (started), 0 disconnected (ended); label: the phone, "" any
  *   wifi                         a = 1 connected, 0 disconnected; label: the network, "" any
  *   gear                         a = 0 shifted out of P, 1 into P
+ *   belt_driver / belt_passenger a = 1 engaged (also when the car starts with it engaged), 0 disengaged
  *   charge                       a = 1 charging started, 0 stopped
  *   valet                        a = 1 Valet Mode on, 0 off
  *   daynight                     a = 1 night begins, 0 day begins

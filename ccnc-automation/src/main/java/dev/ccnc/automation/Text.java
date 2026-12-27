@@ -22,6 +22,10 @@ final class Text {
             {0, "gear", 0, "Shifted Out of P", "drive"},
             {0, "gear", 1, "Shifted Into P", "drive"},
             {0, "reverse", 1, "Shifted Into Reverse", "drive"},
+            {0, "belt_driver", 1, "Driver Seatbelt Engaged", "vehicle"},
+            {0, "belt_driver", 0, "Driver Seatbelt Disengaged", "vehicle"},
+            {0, "belt_passenger", 1, "Passenger Seatbelt Engaged", "vehicle"},
+            {0, "belt_passenger", 0, "Passenger Seatbelt Disengaged", "vehicle"},
             {0, "valet", 1, "Valet Mode On", "vehicle"},
             {0, "valet", 0, "Valet Mode Off", "vehicle"},
             {1, "charge", 1, "Charging Started", "ev"},
@@ -205,6 +209,8 @@ final class Text {
                     {"if", 200, "above", "Outside Temperature"},
                     {"if", 0, "night", "Day or Night"},
                     {"if", 0, "parked", "Gear"},
+                    {"if", 0, "belt_driver", "Driver Seatbelt"},
+                    {"if", 0, "belt_passenger", "Passenger Seatbelt"},
                     {"if", 0, "charging", "Charging"},
                     {"if", 50, "soc_above", "Battery Level"},
                     {"if", 0, "carplay", "CarPlay"},
@@ -309,6 +315,8 @@ final class Text {
             String k = not ? x.s.substring(1) : x.s;
             if (k.equals("carplay")) return not ? "If No CarPlay" : "If CarPlay";
             if (k.equals("aa")) return not ? "If No Android Auto" : "If Android Auto";
+            if (k.equals("belt_driver")) return not ? "If No Driver Belt" : "If Driver Belt";
+            if (k.equals("belt_passenger")) return not ? "If No Passenger Belt" : "If Passenger Belt";
         }
         return step(x);
     }
@@ -339,6 +347,8 @@ final class Text {
         if (k.equals("navi")) return not ? "If Not Navigating" : "If Navigating";
         if (k.equals("wifi")) return not ? "If Not on Wi-Fi" : "If on Wi-Fi";
         if (k.equals("parked")) return not ? "If Not in P" : "If in P";
+        if (k.equals("belt_driver")) return "If Driver Seatbelt " + (not ? "Disengaged" : "Engaged");
+        if (k.equals("belt_passenger")) return "If Passenger Seatbelt " + (not ? "Disengaged" : "Engaged");
         if (k.equals("charging")) return not ? "If Not Charging" : "If Charging";
         if (k.equals("carplay")) return not ? "If CarPlay Isn't Connected" : "If CarPlay Is Connected";
         if (k.equals("aa")) return not ? "If Android Auto Isn't Connected" : "If Android Auto Is Connected";
@@ -397,6 +407,7 @@ final class Text {
             String k = x.s.startsWith("!") ? x.s.substring(1) : x.s;
             if (k.equals("night") || k.equals("day")) return "display";
             if (k.equals("parked")) return "drive";
+            if (k.startsWith("belt_")) return "vehicle";
             if (k.equals("charging") || k.startsWith("soc")) return "ev";
             if (k.startsWith("range")) return "eco";
             if (k.equals("time") || k.equals("days")) return "calendar";

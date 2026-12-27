@@ -99,7 +99,7 @@ same layout, fonts and theme as the rest.
 **Storage** (opened from Setup) shows how full the head unit is and what uses the space, biggest first, and clears leftover
 install files and the caches of ccNC and added apps (it asks first; car apps are never touched).
 
-**Automation** runs routines when something happens: a time, the temperature, shifting, charging and more. Besides climate,
+**Automation** runs routines when something happens: a time, the temperature, shifting, a seatbelt, charging and more. Besides climate,
 seats, windows and media, a routine can change car settings such as HUD and screen brightness, themes, ambient light,
 volumes and charge limits, and check the time, day, range, navigation or Wi-Fi first. Only settings your car has are listed;
 driver assistance, drive modes, door locks and alarms can't be automated.

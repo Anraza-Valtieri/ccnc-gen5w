@@ -139,8 +139,23 @@ final class Actions {
         if (k.equals("navi")) return Runner.navigating;
         if (k.equals("wifi")) { int v = Runner.wifiNow(c); return v < 0 ? null : v == 1; }
         int v = k.equals("parked") ? Signals.parked(c) : k.equals("charging") ? Signals.charging(c) : k.equals("call") ? Signals.call(c)
-                : k.equals("carplay") ? Signals.projection(c)[0] : k.equals("aa") ? Signals.projection(c)[1] : -1;
+                : k.equals("carplay") ? Signals.projection(c)[0] : k.equals("aa") ? Signals.projection(c)[1]
+                : k.startsWith("belt_") ? beltNow(c, k.equals("belt_driver")) : -1;
         return v < 0 ? null : v == 1;
+    }
+
+    /**
+     * A seatbelt for an "if" step. "Car Turned On" can run before the ignition is on, when belts can't be read yet, so
+     * this waits for them while the car is starting (Belt.Now has the rules).
+     */
+    private static int beltNow(Context c, boolean driver) {
+        Belt.Now now = new Belt.Now();
+        while (true) {
+            int v = Signals.belt(c, driver);
+            int r = now.step(v, Runner.carOnFor(c), SystemClock.elapsedRealtime());
+            if (r != Belt.Now.WAIT) return r;
+            SystemClock.sleep(500);
+        }
     }
 
     private static Boolean on(int a) { return a != 0; }
